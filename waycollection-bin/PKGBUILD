@@ -3,9 +3,9 @@
 # All Way apps, already built. How: https://github.com/waycollection/packages, build.sh.
 
 pkgname=waycollection-bin
-pkgver=2026.12.23
+pkgver=2026.12.23.1
 pkgrel=1
-pkgdesc='Wayplorer (files), Wayview (pictures), Wayemail (Gmail) and Waydrop (send to your phone), for Wayland'
+pkgdesc='Wayplorer (files), Wayview (pictures), Wayplayer (videos), Wayemail (Gmail) and Waydrop (send to your phone), for Wayland'
 arch=('x86_64')
 url='https://github.com/waycollection'
 license=('MPL-2.0' 'Apache-2.0' 'OFL-1.1')
@@ -17,6 +17,8 @@ depends=(
   'shared-mime-info' 'xdg-utils' 'desktop-file-utils' 'xdg-desktop-portal' 'hicolor-icon-theme'
   # Wayplorer: drives, thumbnails of videos, RAR archives.
   'udisks2' 'polkit' 'exfatprogs' 'dosfstools' 'ntfs-3g' 'e2fsprogs' 'ffmpegthumbnailer' 'unrar'
+  # Wayplayer: subtitles inside videos.
+  'ffmpeg'
   # Wayemail: where the sign-in is kept, and certificates.
   'org.freedesktop.secrets' 'ca-certificates'
   # Waydrop: where downloads go.
@@ -31,12 +33,12 @@ optdepends=(
   'nvidia-utils: hardware video decoding (NVIDIA)'
   'noto-fonts-emoji: emoji'
 )
-provides=('wayplorer' 'wayview' 'wayemail' 'waydrop')
-conflicts=('wayplorer' 'wayview' 'wayemail' 'waydrop')
+provides=('wayplorer' 'wayview' 'wayplayer' 'wayemail' 'waydrop')
+conflicts=('wayplorer' 'wayview' 'wayplayer' 'wayemail' 'waydrop')
 options=('!strip' '!debug')
 install=waycollection-bin.install
 source=("https://github.com/waycollection/packages/releases/download/v${pkgver}/waycollection-${pkgver}-x86_64.tar.zst")
-sha256sums=('f67f9d1ee0547ada0c06978c26c413eb2b6297ab039ab403aa292f6c5f0bf183')
+sha256sums=('e95fdb188e6faa0bb59ccbe53381add9ac88d134971c22bf8dd579c357c266b7')
 
 package() {
   cp -a "waycollection-${pkgver}/usr" "${pkgdir}/usr"

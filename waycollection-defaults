@@ -18,7 +18,7 @@ if [ "${1:-}" = --undo ]; then
     if [ -f "$list" ]; then
         awk -F= 'FNR == NR { at = index($0, "="); old[substr($0, 1, at - 1)] = substr($0, at + 1); next }
             /^\[/ { defaults = $0 == "[Default Applications]" }
-            defaults && ($1 in old) && $2 ~ /^way(view|plorer|email)\.desktop;?$/ { if (old[$1] != "") print $1 "=" old[$1]; next }
+            defaults && ($1 in old) && $2 ~ /^way(view|player|plorer|email)\.desktop;?$/ { if (old[$1] != "") print $1 "=" old[$1]; next }
             { print }' "$before" "$list" > "$state/list" && cat "$state/list" > "$list"
         [ ! -f "$state/list-new" ] || [ -n "$(grep -v '^\[' "$list" | tr -d '[:space:]')" ] || rm -f "$list"
     fi
@@ -36,12 +36,19 @@ elif [ $# -gt 0 ]; then
 fi
 
 types_of() { sed -n 's/^MimeType=//p' "$share/applications/$1.desktop" 2>/dev/null | tr ';' '\n' | sed '/^$/d'; }
-if [ ! -f "$before" ]; then
-    mkdir -p "$state"
-    for type in $(types_of wayview) inode/directory x-scheme-handler/mailto; do
-        # As it's written there, and nothing if it isn't.
+# What opens each type, as it's written there, and nothing if it isn't.
+was() {
+    for type in "$@"; do
         echo "$type=$(awk -F= -v type="$type" '/^\[/ { defaults = $0 == "[Default Applications]" } defaults && $1 == type { print substr($0, length(type) + 2); exit }' "$list" 2>/dev/null || true)"
-    done > "$before.part"
+    done
+}
+if [ -f "$before" ]; then
+    # Run before, by a version without some of the apps: what opened theirs is kept too.
+    for type in $(types_of wayplayer); do grep -qF "$type=" "$before" || was "$type" >> "$before"; done
+else
+    # shellcheck disable=SC2046
+    mkdir -p "$state"
+    was $(types_of wayview) $(types_of wayplayer) inode/directory x-scheme-handler/mailto > "$before.part"
     [ -f "$list" ] || : > "$state/list-new"
     for file in applications/wayplorer.desktop dbus-1/services/org.freedesktop.FileManager1.service; do
         if [ -f "$data/$file" ]; then cp "$data/$file" "$state/"; fi
@@ -54,6 +61,10 @@ echo "Now opened by the Way apps:"
 if has wayview; then
     # shellcheck disable=SC2046
     xdg-mime default wayview.desktop $(types_of wayview) && says "Pictures: Wayview"
+fi
+if has wayplayer; then
+    # shellcheck disable=SC2046
+    xdg-mime default wayplayer.desktop $(types_of wayplayer) && says "Videos: Wayplayer"
 fi
 if has wayplorer; then
     wayplorer --make-default >/dev/null && says "Folders: Wayplorer"

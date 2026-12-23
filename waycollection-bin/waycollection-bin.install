@@ -1,5 +1,5 @@
 post_install() {
-  echo "To open folders, pictures and mail links with them, run this as yourself: waycollection-defaults"
+  echo "To open folders, pictures, videos and mail links with them, run this as yourself: waycollection-defaults"
 }
 
 pre_remove() {
