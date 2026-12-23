@@ -1,0 +1,5 @@
+work/
+*.pkg.tar.zst
+*.tar.zst
+waycollection-bin/src/
+waycollection-bin/pkg/

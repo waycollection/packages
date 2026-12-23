@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Makes the Way apps the ones that open things, for you alone. `waycollection-defaults --undo` puts back
+# what was there before.
+set -euo pipefail
+[ "$(id -u)" != 0 ] || { echo "Run this as yourself, without sudo: it's about your own settings." >&2; exit 1; }
+share=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share" 2>/dev/null && pwd || echo /usr/share)
+config=${XDG_CONFIG_HOME:-$HOME/.config} data=${XDG_DATA_HOME:-$HOME/.local/share}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/waycollection before=$state/defaults-before
+desktop=${XDG_CURRENT_DESKTOP:-hyprland} desktop=${desktop%%:*} desktop=${desktop,,}
+list=$config/mimeapps.list portals=$config/xdg-desktop-portal/$desktop-portals.conf chooser=org.freedesktop.impl.portal.FileChooser
+says() { printf '  %s\n' "$*"; }
+has() { command -v "$1" >/dev/null; }
+restart_portal() { systemctl --user try-restart xdg-desktop-portal.service 2>/dev/null || true; }
+
+if [ "${1:-}" = --undo ]; then
+    [ -f "$before" ] || { echo "There's nothing to undo."; exit 0; }
+    # Only what's still a Way app's: what was chosen since then stays.
+    if [ -f "$list" ]; then
+        awk -F= 'FNR == NR { at = index($0, "="); old[substr($0, 1, at - 1)] = substr($0, at + 1); next }
+            /^\[/ { defaults = $0 == "[Default Applications]" }
+            defaults && ($1 in old) && $2 ~ /^way(view|plorer|email)\.desktop;?$/ { if (old[$1] != "") print $1 "=" old[$1]; next }
+            { print }' "$before" "$list" > "$state/list" && cat "$state/list" > "$list"
+        [ ! -f "$state/list-new" ] || [ -n "$(grep -v '^\[' "$list" | tr -d '[:space:]')" ] || rm -f "$list"
+    fi
+    for file in applications/wayplorer.desktop dbus-1/services/org.freedesktop.FileManager1.service; do
+        if [ -f "$state/${file##*/}" ]; then cp "$state/${file##*/}" "$data/$file"; else rm -f "$data/$file"; fi
+    done
+    if [ -f "$state/portals.conf" ]; then cp "$state/portals.conf" "$portals"; elif [ -f "$state/portals-new" ]; then rm -f "$portals"; fi
+    restart_portal
+    rm -rf "${state:?}"
+    rmdir -p --ignore-fail-on-non-empty "$data/dbus-1/services" 2>/dev/null || true
+    echo "Everything opens as it did before."
+    exit 0
+elif [ $# -gt 0 ]; then
+    echo "Usage: waycollection-defaults [--undo]" >&2; exit 1
+fi
+
+types_of() { sed -n 's/^MimeType=//p' "$share/applications/$1.desktop" 2>/dev/null | tr ';' '\n' | sed '/^$/d'; }
+if [ ! -f "$before" ]; then
+    mkdir -p "$state"
+    for type in $(types_of wayview) inode/directory x-scheme-handler/mailto; do
+        # As it's written there, and nothing if it isn't.
+        echo "$type=$(awk -F= -v type="$type" '/^\[/ { defaults = $0 == "[Default Applications]" } defaults && $1 == type { print substr($0, length(type) + 2); exit }' "$list" 2>/dev/null || true)"
+    done > "$before.part"
+    [ -f "$list" ] || : > "$state/list-new"
+    for file in applications/wayplorer.desktop dbus-1/services/org.freedesktop.FileManager1.service; do
+        if [ -f "$data/$file" ]; then cp "$data/$file" "$state/"; fi
+    done
+    if [ -f "$portals" ]; then cp "$portals" "$state/portals.conf"; else : > "$state/portals-new"; fi
+    mv "$before.part" "$before"
+fi
+
+echo "Now opened by the Way apps:"
+if has wayview; then
+    # shellcheck disable=SC2046
+    xdg-mime default wayview.desktop $(types_of wayview) && says "Pictures: Wayview"
+fi
+if has wayplorer; then
+    wayplorer --make-default >/dev/null && says "Folders: Wayplorer"
+    # The window that asks for a file, in apps that use the desktop's.
+    mkdir -p "${portals%/*}"
+    if [ ! -f "$portals" ]; then
+        for file in "$config/xdg-desktop-portal/portals.conf" "/usr/share/xdg-desktop-portal/$desktop-portals.conf" /usr/share/xdg-desktop-portal/portals.conf; do
+            if [ -f "$file" ]; then cp "$file" "$portals"; break; fi
+        done
+        [ -f "$portals" ] || printf '[preferred]\ndefault=%s;gtk\n' "$desktop" > "$portals"
+    fi
+    grep -q '^\[preferred\]' "$portals" || printf '\n[preferred]\n' >> "$portals"
+    sed -i "/^$chooser *=/d" "$portals"
+    sed -i "0,/^\[preferred\]/s//[preferred]\n$chooser=wayplorer/" "$portals"
+    restart_portal
+    says "Choosing files in other apps: Wayplorer"
+fi
+if has wayemail; then
+    if [ -f "$config/wayemail/google-client.json" ]; then
+        xdg-mime default wayemail.desktop x-scheme-handler/mailto && says "Mail links: Wayemail"
+    else
+        echo
+        echo "Wayemail isn't your mail app yet: it needs a Google client file of your own first."
+        echo "https://github.com/waycollection/Wayemail#readme says how. Then run this again."
+    fi
+fi
+echo
+echo "To undo it all: waycollection-defaults --undo"

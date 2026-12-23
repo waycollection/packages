@@ -1,0 +1,7 @@
+post_install() {
+  echo "To open folders, pictures and mail links with them, run this as yourself: waycollection-defaults"
+}
+
+pre_remove() {
+  echo "If you made them the default apps: waycollection-defaults --undo, before they're gone."
+}
